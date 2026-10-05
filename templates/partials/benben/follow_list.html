@@ -1,0 +1,25 @@
+{% for item in list %}
+<div class="benben-item" style="display:flex;gap:12px;padding:12px;margin-bottom:8px;border:1px solid rgba(0,0,0,.12);border-radius:8px">
+  <div class="benben-item__avatar">
+    <a href="{{ url('user_detail', {uid: item.uid}) }}">
+      {% set av = avatarUrl(udictJson[item.uid].avatar, 40) %}<img src="{{ av ~ ('&' if '?' in av else '?') ~ 'r=' ~ ((Date.now()/86400000)|round(0,'floor')) }}" width="40" height="40" style="width:40px;height:40px;border-radius:50%;object-fit:cover;display:block;flex-shrink:0" alt="{{ udictJson[item.uid].uname }}">
+    </a>
+  </div>
+  <div class="benben-item__body" style="flex:1;min-width:0">
+    <div class="benben-item__meta" style="display:flex;gap:8px;align-items:center">
+      {# data-tag-scope: 关注/粉丝列表会显示自定义 Tag,故声明支持钩子(hydro-award 据此注入) #}
+      <span class="user-profile-link" data-tag-scope><a class="benben-item__uname user-profile-name" style="font-weight:500;color:{{ udictJson[item.uid].color }};font-size:14px" href="{{ url('user_detail', {uid: item.uid}) }}">{{ udictJson[item.uid].uname }}</a>
+      {% if udictJson[item.uid].badge %}
+      <span class="user-profile-badge v-center" style="background-color:{{ udictJson[item.uid].badgeBg }};color:{{ udictJson[item.uid].badgeColor }};font-size:11px;line-height:1.4;padding:1px 6px">{{ udictJson[item.uid].badge }}</span>
+      {% endif %}</span>
+      <span class="benben-user-stats" style="margin-left:auto;color:#999;font-size:12px;line-height:1">关注 {{ followCount[item.uid] or 0 }} · 粉丝 {{ followerCount[item.uid] or 0 }}</span>
+      {% if me and me != item.uid %}
+      <button class="button small benben-relation-btn {{ 'primary' if not item.followed }}" style="padding:3px 10px;font-size:12px;line-height:1.6;height:auto" data-uid="{{ item.uid }}" data-followed="{{ '1' if item.followed else '0' }}" data-mutual="{{ '1' if item.mutual else '0' }}">{{ item.btnText }}</button>
+      {% endif %}
+    </div>
+    <div class="benben-item__content" style="margin-top:6px;font-size:13px;line-height:1.5;color:#666;word-break:break-word">{{ item.bio if item.bio else 'TA 还没有写简介' }}</div>
+  </div>
+</div>
+{% else %}
+<div class="benben-empty" style="color:#999;text-align:center;padding:24px 0;font-size:14px">{{ '还没有关注任何人' if type == 'follows' else '还没有粉丝' }}</div>
+{% endfor %}

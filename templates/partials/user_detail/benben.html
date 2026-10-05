@@ -1,0 +1,233 @@
+<li class="section__tab-item">
+  <h1 class="section__tab-title">犇犇</h1>
+  <div class="section__tab-main">
+    <div id="benben-user-box" data-uid="{{ udoc._id }}">
+      <div class="loader">加载中…</div>
+    </div>
+  </div>
+  <style>
+  .benben-item{display:flex;gap:12px;padding:12px;margin-bottom:8px;border:1px solid rgba(0,0,0,.12);border-radius:8px}
+  .benben-item:last-child{margin-bottom:0}
+  .benben-item__avatar img{width:40px!important;height:40px!important;border-radius:50%;object-fit:cover;display:block;flex-shrink:0}
+  .benben-item__body{flex:1;min-width:0}
+  .benben-item__meta{display:flex;gap:8px;align-items:center;font-size:12px;color:#999}
+  .benben-item__uname{font-weight:500;color:#333;font-size:13px}
+  .benben-item__content{margin-top:6px;font-size:14px;line-height:1.6;word-break:break-word}
+  .benben-del{color:#c44;cursor:pointer;font-size:12px;margin-left:0;line-height:1}
+  .benben-reply-btn{color:#999;cursor:pointer;font-size:12px;line-height:1}
+  .benben-empty{color:#999;text-align:center;padding:24px 0;font-size:14px}
+  .benben-reply-box{display:flex;gap:8px;margin-top:6px}
+  .benben-reply-input{flex:1;border:1px solid #d8d8d8;border-radius:6px;padding:6px;font-size:13px;background:#fff}
+  .benben-profile-bar{display:flex;gap:2px;align-items:center;margin:4px 0 0}
+  .benben-profile-stats{color:#666;font-size:13px}
+  .benben-profile-follow{padding:3px 10px;font-size:12px;line-height:1.6;height:auto}
+  html.theme--dark .benben-item{border-color:rgba(255,255,255,.16)}
+  html.theme--dark .benben-item__uname{color:#eee}
+  html.theme--dark .benben-item__content{color:#ddd}
+  html.theme--dark .benben-reply-input{background:#222;border-color:#444;color:#eee}
+  html.theme--dark .benben-profile-stats{color:#aaa}
+  </style>
+  <script>
+  (function () {
+    var box = document.getElementById('benben-user-box');
+    if (!box) return;
+    var uid = box.getAttribute('data-uid');
+    /* 当前页面的域前缀:/d/<domainId>,主域为空字符串。
+       犇犇接口必须带此前缀,否则子域页面发出的请求会被框架按 Host 解析成主域,
+       从而读到主域内容(框架只从 URL 前缀识别域,不认页面上下文)。 */
+    var DOMAIN_PREFIX = (function () {
+      var m = /^\/d\/[^/]+(?=\/|$)/.exec(location.pathname);
+      return m ? m[0] : '';
+    })();
+
+    function post(url, data) {
+      var body = Object.keys(data).map(function (k) {
+        return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]);
+      }).join('&');
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body,
+      }).then(function (r) { return r.json(); }).then(function (j) { return !!j.ok; }).catch(function () { return false; });
+    }
+
+    var cooldownMs = 5000;
+    var cooldownEnd = 0;
+    var cooldownTimer = null;
+    var cooldownText = '发布';
+
+    function tickCooldown() {
+      var btn = box.querySelector('.benben-home-send');
+      if (!btn) return;
+      var left = cooldownEnd - Date.now();
+      if (left <= 0) {
+        if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+        btn.disabled = false;
+        btn.textContent = cooldownText;
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = Math.ceil(left / 1000) + ' 秒后可发送';
+    }
+
+    function startCooldown() {
+      cooldownEnd = Date.now() + cooldownMs;
+      if (!cooldownTimer) cooldownTimer = setInterval(tickCooldown, 250);
+      tickCooldown();
+    }
+
+    function bind() {
+      var inputEl = box.querySelector('#benben-home-input');
+      var sendBtn = box.querySelector('.benben-home-send');
+      if (sendBtn && inputEl) {
+        sendBtn.onclick = function () {
+          if (sendBtn.disabled) return;
+          var v = inputEl.value.trim();
+          if (!v) return;
+          startCooldown();
+          post(DOMAIN_PREFIX + '/benben/create', { content: v }).then(function (ok) {
+            if (ok) {
+              inputEl.value = '';
+              load();
+            }
+          });
+        };
+        /* Enter 发送;Ctrl/Cmd+Enter 换行;Shift+Enter 保留原生换行。
+           中文输入法候选框内的回车(isComposing / keyCode 229)不触发发送。 */
+        inputEl.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter') return;
+          if (e.isComposing || e.keyCode === 229) return;
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            var s = inputEl.selectionStart;
+            var t = inputEl.selectionEnd;
+            inputEl.value = inputEl.value.slice(0, s) + '\n' + inputEl.value.slice(t);
+            inputEl.selectionStart = inputEl.selectionEnd = s + 1;
+            return;
+          }
+          if (e.shiftKey) return;
+          e.preventDefault();
+          sendBtn.click();
+        });
+        if (cooldownEnd > Date.now()) tickCooldown();
+      }
+      var benbenUdict = {};
+      var du = document.getElementById('benben-udict');
+      if (du) { try { benbenUdict = JSON.parse(du.textContent) || {}; } catch (e) {} }
+      function benbenAvatarUrl(src, size) {
+        if (!src) return '';
+        var i = src.indexOf(':');
+        if (i === -1) return '';
+        var p = src.slice(0, i), s = src.slice(i + 1);
+        if (p === 'qq') { var m = s.match(/\d+/); return m ? '//q1.qlogo.cn/g?b=qq&nk=' + m[0] + '&s=160' : ''; }
+        if (p === 'github') return '//github.com/' + s + '.png?size=' + size;
+        if (p === 'url') return s;
+        return '';
+      }
+      box.querySelectorAll('a[href^="/user/"]').forEach(function (a) {
+        var txt = a.childNodes[0];
+        if (!txt || txt.nodeType !== 3) return;
+        var m = /^§AT(\d+)§/.exec(txt.nodeValue);
+        if (!m) return;
+        txt.nodeValue = txt.nodeValue.slice(m[0].length);
+        var u = benbenUdict[m[1]];
+        var img = document.createElement('img');
+        img.className = 'benben-at-avatar';
+        img.width = 20;
+        img.height = 20;
+        img.style.cssText = 'width:20px;height:20px;border-radius:50%;vertical-align:-4px;display:inline-block';
+        img.src = u ? benbenAvatarUrl(u.avatar, 20) : '';
+        a.insertBefore(img, txt);
+      });
+      box.querySelectorAll('.benben-top-follow').forEach(function (el) {
+        el.onclick = function () {
+          var followed = el.getAttribute('data-followed') === '1';
+          var mutual = el.getAttribute('data-mutual') === '1';
+          post(DOMAIN_PREFIX + (followed ? '/benben/unfollow' : '/benben/follow'), { uid: el.getAttribute('data-uid') }).then(function (ok) {
+            if (ok) {
+              if (followed) {
+                el.setAttribute('data-followed', '0');
+                el.textContent = '关注';
+                el.classList.add('primary');
+              } else {
+                el.setAttribute('data-followed', '1');
+                el.textContent = mutual ? '互相关注' : '已关注';
+                el.classList.remove('primary');
+              }
+            }
+          });
+        };
+      });
+      var btn = null;
+      box.querySelectorAll('.benben-del').forEach(function (el) {
+        el.onclick = function () {
+          if (!confirm('确定删除这条犇犇吗？')) return;
+          post(DOMAIN_PREFIX + '/benben/delete', { id: el.getAttribute('data-id') }).then(function (ok) {
+            if (ok) load();
+          });
+        };
+      });
+      box.querySelectorAll('.benben-reply-btn').forEach(function (el) {
+        el.onclick = function () {
+          var inputEl = box.querySelector('#benben-home-input');
+          if (!inputEl) return;
+          var quoted = el.getAttribute('data-content') || '';
+          inputEl.value = ' || @[](/user/' + el.getAttribute('data-owner') + ') : ' + quoted;
+          inputEl.focus();
+          inputEl.setSelectionRange(0, 0);
+          inputEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        };
+      });
+    }
+
+    function load() {
+      fetch(DOMAIN_PREFIX + '/benben/user?uid=' + uid).then(function (r) { return r.text(); }).then(function (html) {
+        box.innerHTML = html;
+        bind();
+      });
+    }
+
+    fetch(DOMAIN_PREFIX + '/benben/stats?uid=' + uid).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j) return;
+      var main = document.querySelector('.profile-header__main');
+      if (!main) return;
+      var wrap = document.querySelector('.benben-profile-bar');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.className = 'benben-profile-bar';
+        wrap.style.cssText = 'display:flex;gap:2px;align-items:center;margin:4px 0 0';
+        var ref = main.querySelector('.profile-header__contact-bar');
+        if (ref) main.insertBefore(wrap, ref);
+        else main.appendChild(wrap);
+      }
+      var btnText = '关注';
+      if (j.followed && j.isMutual) btnText = '互相关注';
+      else if (j.followed) btnText = '已关注';
+      wrap.innerHTML = '<span class="benben-profile-stats">关注 ' + j.followCount + ' · 粉丝 ' + j.followerCount + '</span>'
+        + (j.isSelf ? '' : '<button class="button small benben-profile-follow ' + (j.followed ? '' : 'primary') + '" style="padding:3px 10px;font-size:12px;line-height:1.6;height:auto;margin:0" data-followed="' + (j.followed ? '1' : '0') + '" data-mutual="' + (j.isMutual ? '1' : '0') + '">' + btnText + '</button>');
+      var btn = wrap.querySelector('.benben-profile-follow');
+      if (btn) {
+        btn.onclick = function () {
+          var followed = btn.getAttribute('data-followed') === '1';
+          var mutual = btn.getAttribute('data-mutual') === '1';
+          post(DOMAIN_PREFIX + (followed ? '/benben/unfollow' : '/benben/follow'), { uid: uid }).then(function (ok) {
+            if (ok) {
+              if (followed) {
+                btn.setAttribute('data-followed', '0');
+                btn.textContent = '关注';
+                btn.classList.add('primary');
+              } else {
+                btn.setAttribute('data-followed', '1');
+                btn.textContent = mutual ? '互相关注' : '已关注';
+                btn.classList.remove('primary');
+              }
+            }
+          });
+        };
+      }
+    }).catch(function () { });
+
+    load();
+  })();
+  </script>
+</li>

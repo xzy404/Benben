@@ -1,0 +1,214 @@
+<div class="section nojs--hide" id="benben" data-limit="{{ payload|default(10) }}">
+  <div class="section__header">
+    <h1 class="section__title">犇犇</h1>
+    <div class="benben-tabs">
+      <a class="benben-tab active" href="javascript:;" data-type="all">全网</a>
+      <a class="benben-tab" href="javascript:;" data-type="follow">关注</a>
+      <a class="benben-tab" href="javascript:;" data-type="mine">我的</a>
+    </div>
+  </div>
+  {% if handler.user._id %}
+  <div class="section__body benben-editor">
+    <textarea class="benben-input" rows="2" maxlength="500" placeholder="分享点什么…（Enter 发送，Ctrl+Enter 换行）"></textarea>
+    <button class="button primary benben-send">发布</button>
+  </div>
+  {% endif %}
+  <div class="section__body benben-list"></div>
+  <div class="section__body benben-more">
+    <button class="button block benben-more-btn" style="display:none">加载更多</button>
+  </div>
+</div>
+<style>
+.benben-tabs{display:flex;gap:4px;margin-left:auto}
+.benben-tab{padding:4px 12px;border-radius:6px;color:#777;cursor:pointer;font-size:14px;line-height:1.5}
+.benben-tab.active{background:#e8e8e8;color:#000;font-weight:500}
+.benben-editor{display:flex;gap:8px;align-items:flex-start}
+.benben-input{flex:1;resize:vertical;border:1px solid #d8d8d8;border-radius:6px;padding:8px;font-size:14px;line-height:1.5;background:#fff}
+.benben-item{display:flex;gap:12px;padding:12px;margin-bottom:8px;border:1px solid rgba(0,0,0,.08);border-radius:8px}
+.benben-item:last-child{margin-bottom:0}
+.benben-item__avatar img{width:40px!important;height:40px!important;border-radius:50%;object-fit:cover;display:block;flex-shrink:0}
+.benben-item__body{flex:1;min-width:0}
+.benben-item__meta{display:flex;gap:8px;align-items:center;font-size:12px;color:#999}
+.benben-item__uname{font-weight:500;color:#333;font-size:13px}
+.benben-item__content{margin-top:6px;font-size:14px;line-height:1.6;word-break:break-word}
+.benben-item__replys{margin-top:8px;background:rgba(0,0,0,.04);border-radius:6px;padding:8px;font-size:13px;line-height:1.5}
+.benben-reply{margin-top:4px;color:#555}
+.benben-item__actions{margin-top:6px;display:flex;align-items:center}
+.benben-del{color:#c44;cursor:pointer;font-size:12px;margin-left:auto}
+.benben-reply-btn{color:#666;cursor:pointer;font-size:13px}
+.benben-empty{color:#999;text-align:center;padding:24px 0;font-size:14px}
+.benben-more .button{width:100%}
+.benben-reply-box{display:flex;gap:8px;margin-top:6px}
+.benben-reply-input{flex:1;border:1px solid #d8d8d8;border-radius:6px;padding:6px;font-size:13px;background:#fff}
+html.theme--dark .benben-tab{color:#aaa}
+html.theme--dark .benben-tab.active{background:#333;color:#fff}
+html.theme--dark .benben-item{border-color:rgba(255,255,255,.1)}
+html.theme--dark .benben-item__uname{color:#eee}
+html.theme--dark .benben-item__content{color:#ddd}
+html.theme--dark .benben-reply{color:#bbb}
+html.theme--dark .benben-item__replys{background:rgba(255,255,255,.06)}
+html.theme--dark .benben-input,html.theme--dark .benben-reply-input{background:#222;border-color:#444;color:#eee}
+</style>
+<script>
+(function () {
+  var section = document.getElementById('benben');
+  if (!section) return;
+  var listEl = section.querySelector('.benben-list');
+  var moreBtn = section.querySelector('.benben-more-btn');
+  var inputEl = section.querySelector('.benben-input');
+  var sendBtn = section.querySelector('.benben-send');
+  var limit = parseInt(section.getAttribute('data-limit') || '10', 10) || 10;
+  var type = 'all';
+  var before = 0;
+  /* 当前页面的域前缀:/d/<domainId>,主域为空字符串。
+     犇犇接口必须带此前缀,否则子域页面发出的请求会被框架按 Host 解析成主域,
+     从而读到主域内容(框架只从 URL 前缀识别域,不认页面上下文)。 */
+  var DOMAIN_PREFIX = (function () {
+    var m = /^\/d\/[^/]+(?=\/|$)/.exec(location.pathname);
+    return m ? m[0] : '';
+  })();
+
+  function post(url, data) {
+    var body = Object.keys(data).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]);
+    }).join('&');
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body,
+    }).then(function (r) { return r.json(); }).then(function (j) { return !!j.ok; }).catch(function () { return false; });
+  }
+
+  function bind() {
+    var benbenUdict = {};
+    var du = document.getElementById('benben-udict');
+    if (du) { try { benbenUdict = JSON.parse(du.textContent) || {}; } catch (e) {} }
+    function benbenAvatarUrl(src, size) {
+      if (!src) return '';
+      var i = src.indexOf(':');
+      if (i === -1) return '';
+      var p = src.slice(0, i), s = src.slice(i + 1);
+      if (p === 'qq') { var m = s.match(/\d+/); return m ? '//q1.qlogo.cn/g?b=qq&nk=' + m[0] + '&s=160' : ''; }
+      if (p === 'github') return '//github.com/' + s + '.png?size=' + size;
+      if (p === 'url') return s;
+      return '';
+    }
+    listEl.querySelectorAll('a[href^="/user/"]').forEach(function (a) {
+      var txt = a.childNodes[0];
+      if (!txt || txt.nodeType !== 3) return;
+      var m = /^§AT(\d+)§/.exec(txt.nodeValue);
+      if (!m) return;
+      txt.nodeValue = txt.nodeValue.slice(m[0].length);
+      var u = benbenUdict[m[1]];
+      var img = document.createElement('img');
+      img.className = 'benben-at-avatar';
+      img.width = 20;
+      img.height = 20;
+      img.style.cssText = 'width:20px;height:20px;border-radius:50%;vertical-align:-4px;display:inline-block';
+      img.src = u ? benbenAvatarUrl(u.avatar, 20) : '';
+      a.insertBefore(img, txt);
+    });
+    listEl.querySelectorAll('.benben-del').forEach(function (el) {
+      el.onclick = function () {
+        if (!confirm('确定删除这条犇犇吗？')) return;
+        post(DOMAIN_PREFIX + '/benben/delete', { id: el.getAttribute('data-id') }).then(function (ok) {
+          if (ok) load(true);
+        });
+      };
+    });
+    listEl.querySelectorAll('.benben-reply-btn').forEach(function (el) {
+      el.onclick = function () {
+        if (!inputEl) return;
+        var quoted = el.getAttribute('data-content') || '';
+        inputEl.value = ' || @[](/user/' + el.getAttribute('data-owner') + ') : ' + quoted;
+        inputEl.focus();
+        inputEl.setSelectionRange(0, 0);
+        inputEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      };
+    });
+  }
+
+  function load(reset) {
+    if (reset) before = 0;
+    var url = DOMAIN_PREFIX + '/benben/list?type=' + encodeURIComponent(type) + '&limit=' + limit
+      + (before ? '&before=' + before : '');
+    return fetch(url).then(function (r) { return r.text(); }).then(function (html) {
+      if (reset) listEl.innerHTML = html;
+      else listEl.insertAdjacentHTML('beforeend', html);
+      var items = listEl.querySelectorAll('.benben-item');
+      before = items.length ? parseInt(items[items.length - 1].getAttribute('data-before') || '0', 10) : 0;
+      moreBtn.style.display = before ? '' : 'none';
+      bind();
+    });
+  }
+
+  moreBtn.onclick = function () { load(false); };
+
+  section.querySelectorAll('.benben-tab').forEach(function (tab) {
+    tab.onclick = function () {
+      section.querySelectorAll('.benben-tab').forEach(function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      type = tab.getAttribute('data-type');
+      load(true);
+    };
+  });
+
+  if (sendBtn && inputEl) {
+    var cooldownMs = 5000;
+    var cooldownTimer = null;
+    var cooldownEnd = 0;
+    var originalText = sendBtn.textContent;
+    function updateCooldownText() {
+      var left = Math.ceil((cooldownEnd - Date.now()) / 1000);
+      sendBtn.textContent = left > 0 ? (left + ' 秒后可发送') : originalText;
+    }
+    function startCooldown() {
+      sendBtn.disabled = true;
+      cooldownEnd = Date.now() + cooldownMs;
+      updateCooldownText();
+      if (cooldownTimer) clearInterval(cooldownTimer);
+      cooldownTimer = setInterval(function () {
+        if (Date.now() >= cooldownEnd) {
+          clearInterval(cooldownTimer);
+          cooldownTimer = null;
+          sendBtn.disabled = false;
+          sendBtn.textContent = originalText;
+        } else {
+          updateCooldownText();
+        }
+      }, 250);
+    }
+    sendBtn.onclick = function () {
+      if (sendBtn.disabled) return;
+      var v = inputEl.value.trim();
+      if (!v) return;
+      startCooldown();
+      post(DOMAIN_PREFIX + '/benben/create', { content: v }).then(function (ok) {
+        if (ok) {
+          inputEl.value = '';
+          load(true);
+        }
+      });
+    };
+    /* Enter 发送;Ctrl/Cmd+Enter 换行;Shift+Enter 保留原生换行。
+       中文输入法候选框内的回车(isComposing / keyCode 229)不触发发送。 */
+    inputEl.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        var s = inputEl.selectionStart;
+        var t = inputEl.selectionEnd;
+        inputEl.value = inputEl.value.slice(0, s) + '\n' + inputEl.value.slice(t);
+        inputEl.selectionStart = inputEl.selectionEnd = s + 1;
+        return;
+      }
+      if (e.shiftKey) return;
+      e.preventDefault();
+      sendBtn.click();
+    });
+  }
+
+  load(true);
+})();
+</script>

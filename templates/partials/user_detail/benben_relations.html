@@ -1,0 +1,94 @@
+<li class="section__tab-item">
+  <h1 class="section__tab-title">关注</h1>
+  <div class="section__tab-main">
+    <div id="benben-follows-box" data-uid="{{ udoc._id }}">
+      <div class="loader">加载中…</div>
+    </div>
+  </div>
+</li>
+<li class="section__tab-item">
+  <h1 class="section__tab-title">粉丝</h1>
+  <div class="section__tab-main">
+    <div id="benben-fans-box" data-uid="{{ udoc._id }}">
+      <div class="loader">加载中…</div>
+    </div>
+  </div>
+</li>
+<style>
+.benben-item{display:flex;gap:12px;padding:12px;margin-bottom:8px;border:1px solid rgba(0,0,0,.12);border-radius:8px}
+.benben-item:last-child{margin-bottom:0}
+.benben-item__avatar img{width:40px!important;height:40px!important;border-radius:50%;object-fit:cover;display:block;flex-shrink:0}
+.benben-item__body{flex:1;min-width:0}
+.benben-item__meta{display:flex;gap:8px;align-items:center;font-size:12px;color:#999}
+.benben-item__uname{font-weight:500;color:#333;font-size:14px}
+.benben-user-stats{margin-left:auto;color:#999;font-size:12px;white-space:nowrap}
+.benben-item__content{margin-top:6px;font-size:13px;line-height:1.5;color:#666;word-break:break-word}
+.benben-relation-btn{padding:3px 10px;font-size:12px;line-height:1.6;height:auto}
+.benben-empty{color:#999;text-align:center;padding:24px 0;font-size:14px}
+html.theme--dark .benben-item{border-color:rgba(255,255,255,.16)}
+html.theme--dark .benben-item__uname{color:#eee}
+html.theme--dark .benben-item__content{color:#bbb}
+html.theme--dark .benben-user-stats{color:#888}
+</style>
+<script>
+(function () {
+  /* 当前页面的域前缀:/d/<domainId>,主域为空字符串。
+     犇犇接口必须带此前缀,否则子域页面发出的请求会被框架按 Host 解析成主域,
+     从而读到主域内容(框架只从 URL 前缀识别域,不认页面上下文)。 */
+  var DOMAIN_PREFIX = (function () {
+    var m = /^\/d\/[^/]+(?=\/|$)/.exec(location.pathname);
+    return m ? m[0] : '';
+  })();
+
+  function post(url, data) {
+    var body = Object.keys(data).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]);
+    }).join('&');
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body,
+    }).then(function (r) { return r.json(); }).then(function (j) { return !!j.ok; }).catch(function () { return false; });
+  }
+
+  function setup(boxId, type) {
+    var box = document.getElementById(boxId);
+    if (!box) return;
+    var uid = box.getAttribute('data-uid');
+
+    function bind() {
+      box.querySelectorAll('.benben-relation-btn').forEach(function (el) {
+        el.onclick = function () {
+          var followed = el.getAttribute('data-followed') === '1';
+          var mutual = el.getAttribute('data-mutual') === '1';
+          post(DOMAIN_PREFIX + (followed ? '/benben/unfollow' : '/benben/follow'), { uid: el.getAttribute('data-uid') }).then(function (ok) {
+            if (ok) {
+              if (followed) {
+                el.setAttribute('data-followed', '0');
+                el.textContent = '关注';
+                el.classList.add('primary');
+              } else {
+                el.setAttribute('data-followed', '1');
+                el.textContent = mutual ? '互相关注' : '已关注';
+                el.classList.remove('primary');
+              }
+            }
+          });
+        };
+      });
+    }
+
+    function load() {
+      fetch(DOMAIN_PREFIX + '/benben/relations?uid=' + uid + '&type=' + type).then(function (r) { return r.text(); }).then(function (html) {
+        box.innerHTML = html;
+        bind();
+      });
+    }
+
+    load();
+  }
+
+  setup('benben-follows-box', 'follows');
+  setup('benben-fans-box', 'fans');
+})();
+</script>

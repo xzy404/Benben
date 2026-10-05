@@ -1,0 +1,7 @@
+{
+  "name": "hydro-benben",
+  "version": "1.0.0",
+  "description": "犇犇 - Hydro 洛谷风格动态功能：首页全网/关注/我的三个 tab，个人主页显示最近犇犇",
+  "main": "index.ts",
+  "license": "MIT"
+}

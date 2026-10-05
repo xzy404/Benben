@@ -1,0 +1,14 @@
+{% if uid %}
+<div class="benben-editor" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px">
+  <textarea id="benben-home-input" rows="2" maxlength="500" placeholder="分享点什么…（Enter 发送，Ctrl+Enter 换行）" style="flex:1;resize:vertical;border:1px solid #d8d8d8;border-radius:6px;padding:8px;font-size:14px;line-height:1.5;background:#fff"></textarea>
+  <div style="display:flex;flex-direction:column;gap:1px">
+    <button class="button primary benben-home-send" style="padding:3px 10px;font-size:12px;line-height:1.6;height:auto;margin:0">发布</button>
+    {% if not isSelf %}
+    {% set btnText = '关注' %}
+    {% if followed and isMutual %}{% set btnText = '互相关注' %}{% elif followed %}{% set btnText = '已关注' %}{% endif %}
+    <button class="button small benben-top-follow {{ 'primary' if not followed }}" style="padding:3px 10px;font-size:12px;line-height:1.6;height:auto;margin:0" data-uid="{{ target }}" data-followed="{{ '1' if followed else '0' }}" data-mutual="{{ '1' if isMutual else '0' }}">{{ btnText }}</button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% include "partials/benben/list.html" %}

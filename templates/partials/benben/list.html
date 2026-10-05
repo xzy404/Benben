@@ -1,0 +1,27 @@
+<script type="application/json" id="benben-udict">{{ udictJson|dump|safe }}</script>
+{% for d in docs %}
+<div class="benben-item" style="display:flex;gap:12px;padding:12px;margin-bottom:8px;border:1px solid rgba(0,0,0,.12);border-radius:8px" data-id="{{ d._id }}" data-before="{{ d.createAt.getTime() }}">
+  <div class="benben-item__avatar">
+    <a href="{{ url('user_detail', {uid: d.owner}) }}">
+      {% set av = avatarUrl(udict[d.owner].avatar, 40) %}<img src="{{ av ~ ('&' if '?' in av else '?') ~ 'r=' ~ ((Date.now()/86400000)|round(0,'floor')) }}" width="40" height="40" style="width:40px;height:40px;border-radius:50%;object-fit:cover;display:block;flex-shrink:0" alt="{{ udict[d.owner].uname }}">
+    </a>
+  </div>
+  <div class="benben-item__body" style="flex:1;min-width:0">
+    <div class="benben-item__meta" style="display:flex;gap:8px;align-items:center;font-size:12px;color:#999">
+      {# data-tag-scope: 犇犇列表会显示自定义 Tag,故声明支持钩子(hydro-award 据此注入) #}
+      <span class="user-profile-link" data-tag-scope><a class="benben-item__uname user-profile-name" style="color:{{ udictJson[d.owner].color }}" href="{{ url('user_detail', {uid: d.owner}) }}">{{ udictJson[d.owner].uname }}</a>
+      {% if udictJson[d.owner].badge %}
+      <span class="user-profile-badge v-center" style="background-color:{{ udictJson[d.owner].badgeBg }};color:{{ udictJson[d.owner].badgeColor }};font-size:11px;line-height:1.4;padding:1px 6px">{{ udictJson[d.owner].badge }}</span>
+      {% endif %}</span>
+      {{ datetimeSpan(d.createAt)|safe }}
+      <a class="benben-reply-btn" style="color:#999;cursor:pointer;font-size:12px;line-height:1;margin-left:auto" href="javascript:;" data-id="{{ d._id }}" data-owner="{{ d.owner }}" data-content="{{ d.content|e }}">回复</a>
+      {% if handler.user._id == d.owner or isSU %}
+      <a class="benben-del" style="color:#c44;cursor:pointer;font-size:12px;line-height:1;margin-left:0" href="javascript:;" data-id="{{ d._id }}">删除</a>
+      {% endif %}
+    </div>
+    <div class="benben-item__content typo" style="margin-top:6px;font-size:14px;line-height:1.6;word-break:break-word">{{ d.content|markdown|safe }}</div>
+  </div>
+</div>
+{% else %}
+<div class="benben-empty" style="color:#999;text-align:center;padding:24px 0;font-size:14px">还没有犇犇，来发第一条吧</div>
+{% endfor %}
