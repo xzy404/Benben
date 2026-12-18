@@ -30,26 +30,10 @@ html.theme--dark .benben-item__uname{color:#eee}
 html.theme--dark .benben-item__content{color:#bbb}
 html.theme--dark .benben-user-stats{color:#888}
 </style>
+<script src="/benben-shared.js"></script>
 <script>
-(function () {
-  /* 当前页面的域前缀:/d/<domainId>,主域为空字符串。
-     犇犇接口必须带此前缀,否则子域页面发出的请求会被框架按 Host 解析成主域,
-     从而读到主域内容(框架只从 URL 前缀识别域,不认页面上下文)。 */
-  var DOMAIN_PREFIX = (function () {
-    var m = /^\/d\/[^/]+(?=\/|$)/.exec(location.pathname);
-    return m ? m[0] : '';
-  })();
-
-  function post(url, data) {
-    var body = Object.keys(data).map(function (k) {
-      return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]);
-    }).join('&');
-    return fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body,
-    }).then(function (r) { return r.json(); }).then(function (j) { return !!j.ok; }).catch(function () { return false; });
-  }
+  var DOMAIN_PREFIX = window.HydroBenben.domainPrefix();
+  var post = window.HydroBenben.postForm;
 
   function setup(boxId, type) {
     var box = document.getElementById(boxId);
